@@ -58,6 +58,7 @@ summary{cursor:pointer;font-weight:500;color:var(--ac);font-size:.85rem}
 .blk{position:absolute;left:3px;right:3px;border-radius:12px;padding:3px 7px;font-size:.68rem;color:#2a2540;overflow:hidden;line-height:1.3}
 .blk{cursor:pointer}.blk .nm{display:block;opacity:.8;margin-top:1px}.blk:hover{filter:brightness(.96)}
 .blk.c{outline:2px solid var(--bad)}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .dl{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--bd)}.dl .k{color:var(--mu);min-width:88px;font-size:.78rem}
 .gp{display:grid;grid-template-columns:1fr 100px;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--bd)}
 .big{font-size:1.8rem;font-weight:600;color:var(--ac)}
@@ -81,8 +82,16 @@ summary{cursor:pointer;font-weight:500;color:var(--ac);font-size:.85rem}
 <section class="card"><h2>Official schedules</h2><div class="links" id="links"></div>
 <p class="note">Open your kulliyyah, then add the section below. You may need to log in to myIIUM.</p></section>
 <section class="card"><h2>Find a course</h2>
-<input id="q" placeholder="Type a course code, e.g. CCAC 1010 or KICT">
+<input id="q" placeholder="Search code, title or lecturer">
 <p class="note" id="upd" style="margin-top:6px"></p>
+<details id="flt" style="margin-top:8px"><summary>Filters &amp; sort</summary>
+<div class="fgrid"><label>Kulliyyah<select id="fk"><option value="">All</option></select></label>
+<label>Time of day<select id="ft"><option value="">Any</option><option value="m">Morning (before 12)</option><option value="a">Afternoon (12–5 pm)</option><option value="e">Evening (after 5 pm)</option></select></label>
+<label>Sort by<select id="fs"><option value="">Code &amp; section</option><option value="t">Day &amp; time</option><option value="l">Lecturer</option></select></label>
+<label>Max credit hours<input id="fcr" type="number" min="0" step="0.5" placeholder="any"></label></div>
+<div class="row" style="margin-top:8px"><span class="note" style="margin:0">Avoid days:</span><span id="fd"></span></div>
+<div class="row" style="margin-top:6px"><label style="flex-direction:row;gap:6px;align-items:center"><input type="checkbox" id="fh" style="width:auto"> Hide sections with no fixed time</label>
+<label style="flex-direction:row;gap:6px;align-items:center"><input type="checkbox" id="fc" style="width:auto"> Only sections that don’t clash with my plan</label></div></details>
 <div class="res" id="res"></div>
 <details><summary>Add manually</summary>
 <form id="f" style="margin-top:10px">
@@ -100,12 +109,16 @@ summary{cursor:pointer;font-weight:500;color:var(--ac);font-size:.85rem}
 </section>
 </div>
 <div class="col">
-<section class="card"><h2>My plan</h2>
-<div class="stat"><span class="pill"><b id="tot">0</b> credit hours</span><span class="pill"><b id="cnt">0</b> courses</span></div>
+<section class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">My plan</h2>
+<div class="row"><select id="pl" style="width:auto"><option value="iium-plan">Plan A</option><option value="iium-plan-B">Plan B</option><option value="iium-plan-C">Plan C</option></select>
+<select id="cp" style="width:auto"><option value="">Copy to…</option><option value="iium-plan">Plan A</option><option value="iium-plan-B">Plan B</option><option value="iium-plan-C">Plan C</option></select></div></div>
+<div class="stat"><span class="pill"><b id="tot">0</b> credit hours</span><span class="pill"><b id="cnt">0</b> courses</span><span class="pill" id="dys"></span><span class="pill" id="hrs"></span></div>
 <div id="clash"></div><div id="list"></div>
 <div class="row np" style="margin-top:12px">
 <button class="sm" id="img">Save as image</button><button class="g sm" id="pdf">Save as PDF</button>
-<button class="g sm" id="share">Share link</button><button class="g sm" id="clear">Clear all</button></div>
+<button class="g sm" id="share">Share link</button><button class="g sm" id="ics">Calendar (.ics)</button><button class="g sm" id="txt">Copy as text</button><button class="g sm" id="csv">CSV</button><button class="g sm" id="wpp">Wallpaper (phone)</button><button class="g sm" id="wpd">Wallpaper (desktop)</button><button class="g sm" id="clear">Clear all</button></div>
+<div class="row np" style="margin-top:8px"><label style="flex-direction:row;gap:6px;align-items:center">Semester starts <input type="date" id="sd" style="width:auto"></label>
+<label style="flex-direction:row;gap:6px;align-items:center">Weeks <input type="number" id="wk" value="14" min="1" max="30" style="width:70px"></label></div>
 <p class="note" id="msg"></p></section>
 <section class="card tt"><h2>Weekly timetable</h2><div class="grid" id="grid"></div></section>
 </div></div>
@@ -130,7 +143,8 @@ var GR=[["A",4],["A-",3.67],["B+",3.33],["B",3],["B-",2.67],["C+",2.33],["C",2],
 var $=function(i){return document.getElementById(i)};
 function ld(k){try{return JSON.parse(localStorage.getItem(k)||"[]")}catch(e){return[]}}
 function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
-var courses=ld("iium-plan"),lib=ld("iium-lib"),grades={};
+var planKey="iium-plan";try{planKey=localStorage.getItem("iium-pk")||planKey}catch(e){}
+var courses=ld(planKey),lib=ld("iium-lib"),grades={};
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 $("links").innerHTML=KUL.map(function(k){return '<a target="_blank" rel="noopener" href="https://myapps.iium.edu.my/StudentOnline/schedule1.php?action=view&view=50&kuly='+k[1]+'&ctype=%3C&sem=2&ses=2026%2F2027">'+k[0]+'</a>'}).join("");
 function tm(s){var m=/^(\d{1,2}):?(\d{2})$/.exec(s.trim());return m?+m[1]*60+ +m[2]:NaN}
@@ -142,7 +156,7 @@ function slotTxt(c){return c.slots.map(function(s){return DAYS[s.d]+" "+fmt(s.s)
 function inLib(c){return lib.some(function(l){return l.code===c.code&&l.sec===c.sec})}
 function addLib(c){if(!inLib(c)){lib.push({code:c.code,name:c.name,sec:c.sec,cr:c.cr,venue:c.venue,slots:c.slots});sv("iium-lib",lib)}}
 function addPlan(c){if(courses.some(function(x){return x.code===c.code&&x.sec===c.sec}))return;
-c=JSON.parse(JSON.stringify(c));c.id=Date.now()+Math.random();c.color=COL[courses.length%COL.length];courses.push(c);sv("iium-plan",courses);render()}
+c=JSON.parse(JSON.stringify(c));c.id=Date.now()+Math.random();c.color=COL[courses.length%COL.length];courses.push(c);sv(planKey,courses);render()}
 $("f").onsubmit=function(e){e.preventDefault();var f=e.target,v=function(n){return f[n].value.trim()},sl=parse(v("slots"));
 if(!sl){$("err").textContent="Check time slots format.";return}$("err").textContent="";
 var c={code:v("code").toUpperCase(),name:v("name"),sec:v("sec"),cr:+v("cr")||0,venue:v("venue"),slots:sl};
@@ -151,16 +165,20 @@ $("bk").onclick=function(){var n=0,bad=0;$("bulk").value.split("\n").forEach(fun
 if(!p[0]||!sl){bad++;return}addLib({code:p[0].toUpperCase(),name:p[1]||"",sec:p[2]||"",cr:+p[3]||0,venue:p[5]||"",slots:sl});n++});
 $("bkm").textContent=n+" added"+(bad?", "+bad+" skipped":"");$("bulk").value="";search()};
 function search(){var q=$("q").value.trim().toLowerCase(),all=CATALOG.concat(lib);
-var r=all.filter(function(c){return !q||(c.code+" "+c.name+" "+(c.fac||"")).toLowerCase().replace(/\s/g,"").indexOf(q.replace(/\s/g,""))>-1}).slice(0,80);
+var r=sorted(all.filter(function(c){return pass(c,q)})).slice(0,80);
 $("res").innerHTML=r.length?r.map(function(c,i){return '<div class="item"><div><b>'+esc(c.code)+'</b>'+(c.sec?' · Sec '+esc(c.sec):'')+' · '+c.cr+' cr<small>'+esc(c.name)+'<br>'+(slotTxt(c)||'No fixed time')+(c.venue?' · '+esc(c.venue):'')+(c.lecturer&&c.lecturer!=="TO BE DETERMINED"?' · '+esc(c.lecturer):'')+'</small></div><button class="sm" data-i="'+all.indexOf(c)+'">Add</button></div>'}).join(""):'<p class="note">'+(all.length?'No match.':'Your library is empty. Add a course manually or paste several, and it will show up here.')+'</p>'}
 $("q").oninput=search;
 $("res").onclick=function(e){var i=e.target.getAttribute("data-i");if(i!==null)addPlan(CATALOG.concat(lib)[+i])};
 function render(){
+var mn=8,mx=22;courses.forEach(function(c){c.slots.forEach(function(t){mn=Math.min(mn,Math.floor(t.s/60));mx=Math.max(mx,Math.ceil(t.e/60))})});H0=mn;H1=Math.min(24,mx);
 courses.forEach(function(c){c.slots.forEach(function(s){delete s.c})});var cl=[];
 for(var i=0;i<courses.length;i++)for(var j=i+1;j<courses.length;j++){var h=false;
 courses[i].slots.forEach(function(a){courses[j].slots.forEach(function(b){if(a.d===b.d&&a.s<b.e&&b.s<a.e){h=true;a.c=b.c=1}})});if(h)cl.push(courses[i].code+" and "+courses[j].code)}
 $("tot").textContent=courses.reduce(function(a,c){return a+c.cr},0);$("cnt").textContent=courses.length;
-$("clash").innerHTML=cl.map(function(x){return '<div class="warn">Time clash: '+esc(x)+'</div>'}).join("");
+var ds={},hr=0,byd={},gaps=[];courses.forEach(function(c){c.slots.forEach(function(t){ds[t.d]=1;hr+=(t.e-t.s)/60;(byd[t.d]=byd[t.d]||[]).push({s:t.s,e:t.e,c:c.code})})});
+$("dys").innerHTML="<b>"+Object.keys(ds).length+"</b> days on campus";$("hrs").innerHTML="<b>"+(Math.round(hr*10)/10)+"</b> class hours/week";
+Object.keys(byd).forEach(function(d){var a=byd[d].sort(function(x,y){return x.s-y.s});for(var i=1;i<a.length;i++){var g=a[i].s-a[i-1].e;if(g>=0&&g<10&&a[i].c!==a[i-1].c)gaps.push(a[i-1].c+" → "+a[i].c+" on "+DAYS[d])}});
+$("clash").innerHTML=cl.map(function(x){return '<div class="warn">Time clash: '+esc(x)+'</div>'}).join("")+gaps.map(function(x){return '<div class="warn" style="opacity:.8">Less than 10 min between classes: '+esc(x)+'</div>'}).join("");
 $("list").innerHTML=courses.length?courses.map(function(c){return '<div class="item"><div><span class="sw" style="background:'+c.color+'"></span><b>'+esc(c.code)+'</b>'+(c.sec?' · Sec '+esc(c.sec):'')+' · '+c.cr+' cr<small>'+esc(c.name)+(c.venue?' · '+esc(c.venue):'')+' '+slotTxt(c)+'</small></div><button class="x np" data-id="'+c.id+'" title="Remove">×</button></div>'}).join(""):'<p class="note">Nothing here yet. Search or add a course to begin.</p>';
 var g='<div></div>'+DAYS.map(function(d){return '<div class="hd">'+d+'</div>'}).join(""),h=(H1-H0)*PX,ln="",lb="";
 for(var t=H0;t<H1;t++){ln+='<div class="hr" style="top:'+(t-H0)*PX+'px"></div>';lb+='<span style="top:'+(t-H0)*PX+'px">'+t+':00</span>'}
@@ -168,9 +186,9 @@ g+='<div class="tm" style="height:'+h+'px">'+lb+'</div>';
 for(var d=0;d<6;d++){var b="";courses.forEach(function(c){c.slots.forEach(function(s){if(s.d!==d)return;
 b+='<div class="blk'+(s.c?' c':'')+'" data-id="'+c.id+'" style="top:'+(s.s/60-H0)*PX+'px;height:'+(s.e-s.s)/60*PX+'px;background:'+c.color+'"><b>'+esc(c.code)+'</b>'+(c.sec?' S'+esc(c.sec):'')+'<br>'+fmt(s.s)+'-'+fmt(s.e)+(c.name?'<span class="nm">'+esc(c.name)+'</span>':'')+'</div>'})});
 g+='<div class="dc" style="height:'+h+'px">'+ln+b+'</div>'}
-$("grid").innerHTML=g;gpaRender()}
-$("list").onclick=function(e){var id=e.target.getAttribute("data-id");if(!id)return;courses=courses.filter(function(c){return String(c.id)!==id});sv("iium-plan",courses);render()};
-$("clear").onclick=function(){var b=$("clear");if(b.dataset.s){courses=[];sv("iium-plan",courses);render();b.textContent="Clear all";delete b.dataset.s}else{b.dataset.s=1;b.textContent="Tap again"}};
+$("grid").innerHTML=g;gpaRender();if($("fc")&&$("fc").checked)search()}
+$("list").onclick=function(e){var id=e.target.getAttribute("data-id");if(!id)return;courses=courses.filter(function(c){return String(c.id)!==id});sv(planKey,courses);render()};
+$("clear").onclick=function(){var b=$("clear");if(b.dataset.s){courses=[];sv(planKey,courses);render();b.textContent="Clear all";delete b.dataset.s}else{b.dataset.s=1;b.textContent="Tap again"}};
 /* image */
 $("img").onclick=function(){var W=1100,lw=56,hd=70,ph=52,cw=(W-lw)/6,H=hd+(H1-H0)*ph+10,cv=document.createElement("canvas");cv.width=W*2;cv.height=H*2;
 var x=cv.getContext("2d");x.scale(2,2);x.fillStyle="#fff";x.fillRect(0,0,W,H);var F="Lexend,system-ui,sans-serif";
@@ -192,9 +210,9 @@ location.hash="plan-"+hex(JSON.stringify(p));var u=location.href;
 try{navigator.clipboard.writeText(u).then(function(){$("msg").textContent="Link copied. Anyone who opens it sees your plan."},function(){$("msg").textContent="Copy the link from your browser’s address bar."})}catch(e){$("msg").textContent="Copy the link from your browser’s address bar."}};
 function fromHash(){var h=location.hash;if(h.indexOf("#plan-")!==0)return;
 try{var p=JSON.parse(unhex(h.slice(6))),n=p.map(function(a,i){return{id:Date.now()+i,code:a[0],name:a[1],sec:a[2],cr:a[3],venue:a[4],color:COL[i%COL.length],slots:a[5].map(function(s){return{d:s[0],s:s[1],e:s[2]}})}});
-if(!n.length)return;if(!courses.length){courses=n;sv("iium-plan",courses);render();return}
+if(!n.length)return;if(!courses.length){courses=n;sv(planKey,courses);render();return}
 $("bn").innerHTML='<div class="banner np"><span>A shared plan with '+n.length+' courses is in this link.</span><button class="sm" id="ld">Replace my plan</button></div>';
-$("ld").onclick=function(){courses=n;sv("iium-plan",courses);$("bn").innerHTML="";render()}}catch(e){}}
+$("ld").onclick=function(){courses=n;sv(planKey,courses);$("bn").innerHTML="";render()}}catch(e){}}
 window.addEventListener("hashchange",fromHash);
 /* gpa */
 function gpaRender(){$("gl").innerHTML=courses.length?courses.map(function(c){var g=grades[c.id]||"";return '<div class="gp"><div><b>'+esc(c.code)+'</b> · '+c.cr+' cr<small class="sub" style="display:block">'+esc(c.name)+'</small></div><select data-g="'+c.id+'"><option value="">Grade</option>'+GR.map(function(r){return '<option'+(g===r[0]?' selected':'')+'>'+r[0]+'</option>'}).join("")+'</select></div>'}).join(""):'<p class="note">Add courses in the Planner tab first.</p>';gpaCalc()}
@@ -204,28 +222,95 @@ $("cg").textContent=cr&&pc>=0&&pr>0?((pc*pr+q)/(pr+cr)).toFixed(2):(cr&&!($("pc"
 $("gl").onchange=function(e){var i=e.target.getAttribute("data-g");if(i){grades[i]=e.target.value;gpaCalc()}};
 $("pc").oninput=$("pr").oninput=gpaCalc;
 /* details popup */
-var DN=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],curId=null;
+var alts=[],DN=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],curId=null;
 function dl(k,v){return v?'<div class="dl"><span class="k">'+k+'</span><span>'+v+'</span></div>':''}
 function showDetail(id){var c=courses.filter(function(x){return String(x.id)===id})[0];if(!c)return;curId=String(c.id);
-var clash=c.slots.some(function(s){return s.c});
+var clash=c.slots.some(function(s){return s.c});alts=CATALOG.concat(lib).filter(function(x){return x.code===c.code&&x.sec!==c.sec}).slice(0,30);
 $("dc").innerHTML='<div><span class="sw" style="background:'+c.color+'"></span><b>'+esc(c.code)+'</b>'+(c.sec?' · Section '+esc(c.sec):'')+'</div>'
 +'<h2 style="margin:6px 0 10px;font-size:1.1rem">'+esc(c.name||c.code)+'</h2>'
 +(clash?'<div class="warn">This course clashes with another course in your plan.</div>':'')
 +dl("Credit hours",c.cr)+dl("Kulliyyah",esc(c.fac||""))+dl("Venue",esc(c.venue||""))+dl("Lecturer",esc(c.lecturer||""))
-+dl("Class times",c.slots.length?c.slots.map(function(s){return DN[s.d]+" "+fmt(s.s)+" - "+fmt(s.e)}).join("<br>"):"No fixed time");
++dl("Class times",c.slots.length?c.slots.map(function(s){return DN[s.d]+" "+fmt(s.s)+" - "+fmt(s.e)}).join("<br>"):"No fixed time")
++dl("Colour",'<input type="color" id="cc" value="'+c.color+'" style="width:60px;padding:2px">')
++dl("Note",'<textarea id="cn" rows="2" placeholder="Your note">'+esc(c.note||"")+'</textarea>')
++(alts.length?dl("Other sections",alts.map(function(x,i){return '<button class="g sm" data-sw="'+i+'" style="margin:2px">S'+esc(x.sec)+' '+(x.slots[0]?DAYS[x.slots[0].d]+" "+fmt(x.slots[0].s):"no time")+'</button>'}).join("")):"");
 $("dm").hidden=false}
 $("grid").onclick=function(e){var b=e.target.closest(".blk");if(b)showDetail(b.getAttribute("data-id"))};
 $("dx").onclick=function(){$("dm").hidden=true};
 $("dm").onclick=function(e){if(e.target===$("dm"))$("dm").hidden=true};
 $("md").onclick=function(e){if(e.target===$("md"))$("md").hidden=true};
 document.addEventListener("keydown",function(e){if(e.key==="Escape"){$("dm").hidden=true;$("md").hidden=true}});
-$("dr").onclick=function(){courses=courses.filter(function(c){return String(c.id)!==curId});sv("iium-plan",courses);$("dm").hidden=true;render()};
+$("dr").onclick=function(){courses=courses.filter(function(c){return String(c.id)!==curId});sv(planKey,courses);$("dm").hidden=true;render()};
+/* filters, plans, exports */
+function pass(c,q){
+var h=(c.code+" "+c.name+" "+(c.fac||"")+" "+(c.lecturer||"")).toLowerCase().replace(/\s/g,"");
+if(q&&h.indexOf(q.replace(/\s/g,""))<0)return false;
+var k=$("fk").value;if(k&&c.fac!==k)return false;
+var cr=parseFloat($("fcr").value);if(cr>=0&&c.cr>cr)return false;
+if($("fh").checked&&!c.slots.length)return false;
+var av=[].filter.call(document.querySelectorAll(".fdc"),function(x){return x.checked}).map(function(x){return+x.value}),t=$("ft").value;
+for(var i=0;i<c.slots.length;i++){var s=c.slots[i];if(av.indexOf(s.d)>-1)return false;
+if(t==="m"&&s.s>=720)return false;if(t==="a"&&(s.s<720||s.s>=1020))return false;if(t==="e"&&s.s<1020)return false}
+if($("fc").checked)for(var j=0;j<courses.length;j++)for(var a=0;a<courses[j].slots.length;a++)for(var b=0;b<c.slots.length;b++){var x=courses[j].slots[a],y=c.slots[b];if(x.d===y.d&&x.s<y.e&&y.s<x.e)return false}
+return true}
+function sorted(r){var m=$("fs").value;
+if(m==="t")r.sort(function(a,b){return(a.slots[0]?a.slots[0].d*2000+a.slots[0].s:9e9)-(b.slots[0]?b.slots[0].d*2000+b.slots[0].s:9e9)});
+else if(m==="l")r.sort(function(a,b){return(a.lecturer||"~").localeCompare(b.lecturer||"~")});return r}
+function fillFac(){var f={};CATALOG.forEach(function(c){if(c.fac)f[c.fac]=1});$("fk").innerHTML='<option value="">All</option>'+Object.keys(f).sort().map(function(k){return'<option>'+esc(k)+'</option>'}).join("")}
+$("fd").innerHTML=DAYS.map(function(d,i){return'<label style="flex-direction:row;gap:3px;align-items:center;display:inline-flex;margin-right:6px"><input type="checkbox" class="fdc" value="'+i+'" style="width:auto">'+d+'</label>'}).join("");
+["fk","ft","fs","fcr","fh","fc"].forEach(function(id){$(id).addEventListener("input",search)});$("fd").addEventListener("change",search);
+$("pl").value=planKey;
+$("pl").onchange=function(){planKey=this.value;try{localStorage.setItem("iium-pk",planKey)}catch(e){}courses=ld(planKey);render();search()};
+$("cp").onchange=function(){var k=this.value;if(!k)return;if(k!==planKey){sv(k,courses);$("msg").textContent="Copied to "+this.options[this.selectedIndex].text+"."}this.value=""};
+function dlFile(n,t,ty){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:ty}));a.download=n;document.body.appendChild(a);a.click();a.remove()}
+function p2(n){return String(n).padStart(2,"0")}
+$("ics").onclick=function(){var sd=$("sd").value;if(!sd){$("msg").textContent="Pick the semester start date first.";return}
+var wk=+$("wk").value||14,L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//IIUM Planner//EN"],base=new Date(sd+"T00:00:00");
+function e(t){return String(t||"").replace(/[\\,;]/g,function(m){return"\\"+m})}
+courses.forEach(function(c){c.slots.forEach(function(s,i){var d=new Date(base);d.setDate(d.getDate()+((s.d+1-d.getDay()+7)%7));
+var ds=d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate());
+L.push("BEGIN:VEVENT","UID:"+String(c.id).replace(/\W/g,"")+"-"+i+"@iium-planner","DTSTAMP:"+ds+"T000000","DTSTART:"+ds+"T"+p2(Math.floor(s.s/60))+p2(s.s%60)+"00","DTEND:"+ds+"T"+p2(Math.floor(s.e/60))+p2(s.e%60)+"00","RRULE:FREQ=WEEKLY;COUNT="+wk,"SUMMARY:"+e(c.code+(c.sec?" S"+c.sec:"")+" "+(c.name||"")),"LOCATION:"+e(c.venue),"DESCRIPTION:"+e(c.lecturer),"END:VEVENT")})});
+L.push("END:VCALENDAR");dlFile("iium-timetable.ics",L.join("\r\n"),"text/calendar");$("msg").textContent="Calendar file downloaded. Open it to add to your calendar."};
+$("txt").onclick=function(){var t="IIUM Sem 2 2026/2027 plan ("+$("tot").textContent+" credit hours)\n"+courses.map(function(c){return c.code+(c.sec?" Sec "+c.sec:"")+" - "+(c.name||"")+": "+(slotTxt(c)||"no fixed time")+(c.venue?" @ "+c.venue:"")}).join("\n");
+try{navigator.clipboard.writeText(t).then(function(){$("msg").textContent="Copied. Paste it in WhatsApp."},function(){$("msg").textContent="Copy is not allowed here."})}catch(e){$("msg").textContent="Copy is not allowed here."}};
+$("csv").onclick=function(){var r=[["Code","Section","Title","Credit","Day","Start","End","Venue","Lecturer"]];
+courses.forEach(function(c){(c.slots.length?c.slots:[{d:-1,s:0,e:0}]).forEach(function(s){r.push([c.code,c.sec,c.name,c.cr,s.d<0?"":DAYS[s.d],s.d<0?"":fmt(s.s),s.d<0?"":fmt(s.e),c.venue,c.lecturer])})});
+dlFile("iium-timetable.csv",r.map(function(x){return x.map(function(v){return'"'+String(v==null?"":v).replace(/"/g,'""')+'"'}).join(",")}).join("\n"),"text/csv")};
+$("dc").addEventListener("input",function(e){var c=courses.filter(function(x){return String(x.id)===curId})[0];if(!c)return;
+if(e.target.id==="cc"){c.color=e.target.value;sv(planKey,courses);render()}if(e.target.id==="cn"){c.note=e.target.value;sv(planKey,courses)}});
+$("dc").addEventListener("click",function(e){var i=e.target.getAttribute("data-sw");if(i===null)return;
+var cur=courses.filter(function(x){return String(x.id)===curId})[0],n=alts[+i];if(!cur||!n)return;
+courses=courses.filter(function(x){return x!==cur});sv(planKey,courses);addPlan(n);$("dm").hidden=true});
+/* wallpaper */
+function wallpaper(kind){
+var d=kind==="d",W=d?1920:1170,H=d?1080:2532,m=d?60:36,top=d?120:Math.round(H*.2),bot=d?40:Math.round(H*.08),tw=d?80:64,hd=d?44:50,fs=d?18:24;
+var cv=document.createElement("canvas");cv.width=W;cv.height=H;var x=cv.getContext("2d"),F="Lexend,system-ui,sans-serif";
+var g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,"#261f3d");g.addColorStop(1,"#130f1e");x.fillStyle=g;x.fillRect(0,0,W,H);
+var cw=(W-2*m-tw)/6,gy=top+hd,ph=(H-gy-bot)/(H1-H0);
+function ell(t,w){t=String(t||"");if(x.measureText(t).width<=w)return t;while(t.length>1&&x.measureText(t+"…").width>w)t=t.slice(0,-1);return t+"…"}
+x.fillStyle="#d6cfff";x.font="600 "+(d?32:36)+"px "+F;x.fillText("IIUM · Sem 2 2026/2027",m,top-(d?36:50));
+x.fillStyle="#8f86bd";x.font="400 "+(fs-2)+"px "+F;x.fillText($("tot").textContent+" credit hours",m,top-(d?8:14));
+x.textAlign="center";x.font="500 "+fs+"px "+F;for(var i=0;i<6;i++)x.fillText(DAYS[i],m+tw+i*cw+cw/2,top+hd-12);
+x.textAlign="right";x.font="400 "+(fs-4)+"px "+F;
+for(var t=H0;t<=H1;t++){var y=gy+(t-H0)*ph;x.strokeStyle="rgba(255,255,255,.09)";x.lineWidth=1;x.beginPath();x.moveTo(m+tw,y);x.lineTo(W-m,y);x.stroke();if(t<H1){x.fillStyle="#8f86bd";x.fillText(t+":00",m+tw-10,y+fs-4)}}
+x.textAlign="left";
+courses.forEach(function(c){c.slots.forEach(function(s){var px=m+tw+s.d*cw+4,py=gy+(s.s/60-H0)*ph+2,w=cw-8,h=(s.e-s.s)/60*ph-4,p=10;
+x.fillStyle=c.color;x.beginPath();if(x.roundRect)x.roundRect(px,py,w,h,16);else x.rect(px,py,w,h);x.fill();
+x.fillStyle="#2a2540";x.font="700 "+(fs+2)+"px "+F;x.fillText(ell(c.code+(c.sec?" S"+c.sec:""),w-2*p),px+p,py+fs+8);
+x.font="400 "+(fs-2)+"px "+F;if(h>fs*2.6)x.fillText(fmt(s.s)+"-"+fmt(s.e),px+p,py+2*fs+8);
+if(c.name&&h>fs*3.8)x.fillText(ell(c.name,w-2*p),px+p,py+3*fs+10);
+if(c.venue&&h>fs*5)x.fillText(ell(c.venue,w-2*p),px+p,py+4*fs+12)})});
+$("mi").innerHTML="";var im=new Image();im.src=cv.toDataURL("image/png");im.style.maxHeight="70vh";im.style.width="auto";$("mi").appendChild(im);
+var b=document.createElement("button");b.className="sm";b.textContent="Download PNG";b.style.marginTop="10px";
+b.onclick=function(){cv.toBlob(function(bl){var a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download="iium-wallpaper.png";document.body.appendChild(a);a.click();a.remove()})};
+$("mi").appendChild(document.createElement("br"));$("mi").appendChild(b);$("md").hidden=false}
+$("wpp").onclick=function(){wallpaper("p")};$("wpd").onclick=function(){wallpaper("d")};
 /* ui */
 function tab(n){$("v1").hidden=n!==1;$("v2").hidden=n!==2;$("t1").className=n===1?"on":"";$("t2").className=n===2?"on":""}
 $("t1").onclick=function(){tab(1)};$("t2").onclick=function(){tab(2)};
 $("theme").onclick=function(){var r=document.documentElement,d=r.getAttribute("data-theme")==="dark"||(!r.getAttribute("data-theme")&&matchMedia("(prefers-color-scheme:dark)").matches);r.setAttribute("data-theme",d?"light":"dark")};
 render();search();fromHash();
-fetch("schedule.json").then(function(r){return r.json()}).then(function(d){CATALOG=d.courses||[];$("upd").textContent=CATALOG.length?CATALOG.length+" sections loaded · updated "+d.updated:"Schedule data is still loading on the server.";search()}).catch(function(){$("upd").textContent="Could not load schedule.json"});
+fetch("schedule.json").then(function(r){return r.json()}).then(function(d){CATALOG=d.courses||[];fillFac();$("upd").textContent=CATALOG.length?CATALOG.length+" sections loaded · updated "+d.updated:"Schedule data is still loading on the server.";search()}).catch(function(){$("upd").textContent="Could not load schedule.json"});
 </script>
 </body>
 </html>
