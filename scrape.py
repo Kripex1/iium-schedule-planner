@@ -3,10 +3,11 @@ import re, json, datetime, requests
 from bs4 import BeautifulSoup
 
 BASE = "https://myapps.iium.edu.my/StudentOnline/schedule1.php"
-FACS = [("ENGIN", 12), ("KICT", 5), ("ECONS", 7), ("CFL", 12), ("CCC", 1), ("AHAS", 14)]
+FACS = ["ENGIN", "KICT", "ECONS", "CFL", "CCC", "AHAS", "LAWS", "KAED", "EDUC"]
 SEM, SES = "2", "2026/2027"
 DMAP = {"M": 0, "MON": 0, "T": 1, "TUE": 1, "W": 2, "WED": 2, "TH": 3, "THU": 3, "THUR": 3,
         "F": 4, "FRI": 4, "S": 5, "SAT": 5}
+CODE_ONLY = re.compile(r"^[A-Z]{3,4}\s?\d{4}[A-Z]?$")
 CODE = re.compile(r"^[A-Z]{3,4}\s?\d{4}[A-Z]?\b")
 HEAD = re.compile(r"^([A-Z]{3,4})\s?(\d{4}[A-Z]?)\s+(\S+)\s+(.*?)\s+(\d*\.\d+|\d+)$")
 TIME = re.compile(r"^(\d{1,2})(?:[:.](\d{2}))?\s*(AM|PM)?\s*-\s*(\d{1,2})(?:[:.](\d{2}))?\s*(AM|PM)$")
@@ -46,7 +47,16 @@ def parse(html):
     out, cur, i = [], None, 0
     while i < len(nodes):
         n = nodes[i]
-        if CODE.match(n):
+        if CODE_ONLY.match(n) and i + 3 < len(nodes) and re.fullmatch(r"\d*\.?\d+", nodes[i + 3]) \
+                and not isday(nodes[i + 1]):
+            # normal layout: code | sect | title | credit, each in its own cell
+            cur = {"code": n.replace("  ", " "), "sec": nodes[i + 1], "name": nodes[i + 2],
+                   "cr": float(nodes[i + 3]), "venue": "", "lecturer": "", "slots": []}
+            if " " not in cur["code"]:
+                cur["code"] = cur["code"][:-4] + " " + cur["code"][-4:]
+            out.append(cur)
+            i += 4
+        elif CODE.match(n):
             buf = [n]
             i += 1
             while i < len(nodes) and not isday(nodes[i]) and not CODE.match(nodes[i]):
@@ -88,25 +98,31 @@ def get(fac, pages, extra=None):
     r.raise_for_status()
     return r.text
 
-def faculty(fac, n):
-    """Page k of a kulliyyah is view=50*k."""
-    rows = []
-    for k in range(1, n + 1):
+def faculty(fac):
+    """Page k is view=50*k. Keep going until a page is empty or repeats."""
+    rows, seen = [], set()
+    for k in range(1, 61):
         try:
-            page = parse(get(fac, n, {"view": 50 * k}))
+            page = parse(get(fac, 99, {"view": 50 * k}))
         except Exception as ex:
             print(f"WARNING {fac} page {k}: {ex}")
-            continue
-        print(f"{fac} page {k}/{n}: {len(page)} sections")
+            break
+        key = (page[0]["code"], page[0]["sec"]) if page else None
+        if not page or key in seen:
+            break
+        seen.add(key)
+        print(f"{fac} page {k}: {len(page)} sections")
         rows += page
+    if not rows:
+        print(f"WARNING {fac}: nothing found (wrong code or needs login)")
     for r in rows:
         r["fac"] = fac
     return rows
 
 def main():
     merged = {}
-    for fac, n in FACS:
-        for r in faculty(fac, n):
+    for fac in FACS:
+        for r in faculty(fac):
             k = (r["code"], r["sec"])
             if k in merged:
                 have = {(s["d"], s["s"], s["e"]) for s in merged[k]["slots"]}

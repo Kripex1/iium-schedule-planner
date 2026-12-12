@@ -56,7 +56,9 @@ summary{cursor:pointer;font-weight:500;color:var(--ac);font-size:.85rem}
 .hr{position:absolute;left:0;right:0;border-top:1px dashed var(--bd)}
 .tm{position:relative;font-size:.66rem;color:var(--mu)}.tm span{position:absolute;right:5px;transform:translateY(-50%)}
 .blk{position:absolute;left:3px;right:3px;border-radius:12px;padding:3px 7px;font-size:.68rem;color:#2a2540;overflow:hidden;line-height:1.3}
+.blk{cursor:pointer}.blk .nm{display:block;opacity:.8;margin-top:1px}.blk:hover{filter:brightness(.96)}
 .blk.c{outline:2px solid var(--bad)}
+.dl{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--bd)}.dl .k{color:var(--mu);min-width:88px;font-size:.78rem}
 .gp{display:grid;grid-template-columns:1fr 100px;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--bd)}
 .big{font-size:1.8rem;font-weight:600;color:var(--ac)}
 .banner{background:var(--ac2);border-radius:16px;padding:10px 14px;margin:8px 0;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
@@ -117,10 +119,12 @@ summary{cursor:pointer;font-weight:500;color:var(--ac);font-size:.85rem}
 </div>
 </main>
 <div class="modal" id="md" hidden><div><p class="note" style="margin:0 0 8px">Press and hold (phone) or right-click (laptop) the image to save it.</p><div id="mi"></div><button class="g sm" id="mc" style="margin-top:10px">Close</button></div></div>
+<div class="modal" id="dm" hidden><div style="text-align:left;width:min(380px,100%)"><div id="dc"></div>
+<div class="row" style="margin-top:14px;justify-content:space-between"><button class="g sm" id="dx">Close</button><button class="sm" id="dr" style="background:var(--bad)">Remove from plan</button></div></div></div>
 <script>
 var CATALOG=[];
 var KUL=[["Engineering","ENGIN&tot_pages=12"],["ICT","KICT&tot_pages=5"],["Economics (ENMS)","ECONS&tot_pages=7"],["CELPAD","CFL&tot_pages=12"],["CCC","CCC&tot_pages=1"],["IRKHS","AHAS&tot_pages=14"]];
-var DAYS=["MON","TUE","WED","THU","FRI","SAT"],H0=8,H1=20,PX=46;
+var DAYS=["MON","TUE","WED","THU","FRI","SAT"],H0=8,H1=20,PX=58;
 var COL=["#d6ccff","#ffd9c7","#c8ecdc","#ffd0e0","#fff0b8","#c7e3ff","#e3d1f5","#d3efe9"];
 var GR=[["A",4],["A-",3.67],["B+",3.33],["B",3],["B-",2.67],["C+",2.33],["C",2],["C-",1.67],["D+",1.33],["D",1],["F",0]];
 var $=function(i){return document.getElementById(i)};
@@ -162,7 +166,7 @@ var g='<div></div>'+DAYS.map(function(d){return '<div class="hd">'+d+'</div>'}).
 for(var t=H0;t<H1;t++){ln+='<div class="hr" style="top:'+(t-H0)*PX+'px"></div>';lb+='<span style="top:'+(t-H0)*PX+'px">'+t+':00</span>'}
 g+='<div class="tm" style="height:'+h+'px">'+lb+'</div>';
 for(var d=0;d<6;d++){var b="";courses.forEach(function(c){c.slots.forEach(function(s){if(s.d!==d)return;
-b+='<div class="blk'+(s.c?' c':'')+'" style="top:'+(s.s/60-H0)*PX+'px;height:'+(s.e-s.s)/60*PX+'px;background:'+c.color+'"><b>'+esc(c.code)+'</b>'+(c.sec?' S'+esc(c.sec):'')+'<br>'+fmt(s.s)+'-'+fmt(s.e)+'</div>'})});
+b+='<div class="blk'+(s.c?' c':'')+'" data-id="'+c.id+'" style="top:'+(s.s/60-H0)*PX+'px;height:'+(s.e-s.s)/60*PX+'px;background:'+c.color+'"><b>'+esc(c.code)+'</b>'+(c.sec?' S'+esc(c.sec):'')+'<br>'+fmt(s.s)+'-'+fmt(s.e)+(c.name?'<span class="nm">'+esc(c.name)+'</span>':'')+'</div>'})});
 g+='<div class="dc" style="height:'+h+'px">'+ln+b+'</div>'}
 $("grid").innerHTML=g;gpaRender()}
 $("list").onclick=function(e){var id=e.target.getAttribute("data-id");if(!id)return;courses=courses.filter(function(c){return String(c.id)!==id});sv("iium-plan",courses);render()};
@@ -176,7 +180,7 @@ for(var d=0;d<6;d++){x.fillStyle="#7a7494";x.font="500 12px "+F;x.fillText(DAYS[
 for(var t=H0;t<H1;t++){var y=hd+(t-H0)*ph;x.strokeStyle="#ece6f7";x.beginPath();x.moveTo(lw,y);x.lineTo(W,y);x.stroke();x.fillStyle="#7a7494";x.font="400 11px "+F;x.fillText(t+":00",10,y+4)}
 courses.forEach(function(c){c.slots.forEach(function(s){var px=lw+s.d*cw+3,py=hd+(s.s/60-H0)*ph,w=cw-6,h=(s.e-s.s)/60*ph;
 x.fillStyle=c.color;x.beginPath();x.roundRect?x.roundRect(px,py,w,h,10):x.rect(px,py,w,h);x.fill();
-x.fillStyle="#2a2540";x.font="600 12px "+F;x.fillText(c.code+(c.sec?" S"+c.sec:""),px+8,py+16);x.font="400 11px "+F;x.fillText(fmt(s.s)+"-"+fmt(s.e),px+8,py+31);if(h>52&&c.venue)x.fillText(c.venue.slice(0,16),px+8,py+46)})});
+x.fillStyle="#2a2540";x.font="600 12px "+F;x.fillText(c.code+(c.sec?" S"+c.sec:""),px+8,py+16);x.font="400 11px "+F;x.fillText(fmt(s.s)+"-"+fmt(s.e),px+8,py+31);if(h>=50&&c.name)x.fillText(c.name.slice(0,22),px+8,py+46);if(h>=64&&c.venue)x.fillText(c.venue.slice(0,22),px+8,py+60)})});
 $("mi").innerHTML="";var im=new Image();im.src=cv.toDataURL("image/png");$("mi").appendChild(im);$("md").hidden=false};
 $("mc").onclick=function(){$("md").hidden=true};
 $("pdf").onclick=function(){$("msg").textContent="To save as PDF, open this artifact’s Export menu and choose PDF. The page is styled for printing."};
@@ -199,6 +203,23 @@ $("gpa").textContent=cr?(q/cr).toFixed(2):"–";var pc=parseFloat($("pc").value)
 $("cg").textContent=cr&&pc>=0&&pr>0?((pc*pr+q)/(pr+cr)).toFixed(2):(cr&&!($("pc").value)?(q/cr).toFixed(2):"–")}
 $("gl").onchange=function(e){var i=e.target.getAttribute("data-g");if(i){grades[i]=e.target.value;gpaCalc()}};
 $("pc").oninput=$("pr").oninput=gpaCalc;
+/* details popup */
+var DN=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],curId=null;
+function dl(k,v){return v?'<div class="dl"><span class="k">'+k+'</span><span>'+v+'</span></div>':''}
+function showDetail(id){var c=courses.filter(function(x){return String(x.id)===id})[0];if(!c)return;curId=String(c.id);
+var clash=c.slots.some(function(s){return s.c});
+$("dc").innerHTML='<div><span class="sw" style="background:'+c.color+'"></span><b>'+esc(c.code)+'</b>'+(c.sec?' · Section '+esc(c.sec):'')+'</div>'
++'<h2 style="margin:6px 0 10px;font-size:1.1rem">'+esc(c.name||c.code)+'</h2>'
++(clash?'<div class="warn">This course clashes with another course in your plan.</div>':'')
++dl("Credit hours",c.cr)+dl("Kulliyyah",esc(c.fac||""))+dl("Venue",esc(c.venue||""))+dl("Lecturer",esc(c.lecturer||""))
++dl("Class times",c.slots.length?c.slots.map(function(s){return DN[s.d]+" "+fmt(s.s)+" - "+fmt(s.e)}).join("<br>"):"No fixed time");
+$("dm").hidden=false}
+$("grid").onclick=function(e){var b=e.target.closest(".blk");if(b)showDetail(b.getAttribute("data-id"))};
+$("dx").onclick=function(){$("dm").hidden=true};
+$("dm").onclick=function(e){if(e.target===$("dm"))$("dm").hidden=true};
+$("md").onclick=function(e){if(e.target===$("md"))$("md").hidden=true};
+document.addEventListener("keydown",function(e){if(e.key==="Escape"){$("dm").hidden=true;$("md").hidden=true}});
+$("dr").onclick=function(){courses=courses.filter(function(c){return String(c.id)!==curId});sv("iium-plan",courses);$("dm").hidden=true;render()};
 /* ui */
 function tab(n){$("v1").hidden=n!==1;$("v2").hidden=n!==2;$("t1").className=n===1?"on":"";$("t2").className=n===2?"on":""}
 $("t1").onclick=function(){tab(1)};$("t2").onclick=function(){tab(2)};
