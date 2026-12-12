@@ -5,39 +5,51 @@ from bs4 import BeautifulSoup
 BASE = "https://myapps.iium.edu.my/StudentOnline/schedule1.php"
 FACS = [("ENGIN", 12), ("KICT", 5), ("ECONS", 7), ("CFL", 12), ("CCC", 1), ("AHAS", 14)]
 SEM, SES = "2", "2026/2027"
-DAYS = {"MON": 0, "TUE": 1, "WED": 2, "THU": 3, "THUR": 3, "FRI": 4, "SAT": 5}
+DMAP = {"M": 0, "MON": 0, "T": 1, "TUE": 1, "W": 2, "WED": 2, "TH": 3, "THU": 3, "THUR": 3,
+        "F": 4, "FRI": 4, "S": 5, "SAT": 5}
 CODE = re.compile(r"^[A-Z]{3,4}\s?\d{4}[A-Z]?\b")
-DAY = re.compile(r"^(MON|TUE|WED|THUR|THU|FRI|SAT|SUN)$")
 HEAD = re.compile(r"^([A-Z]{3,4})\s?(\d{4}[A-Z]?)\s+(\S+)\s+(.*?)\s+(\d*\.\d+|\d+)$")
 TIME = re.compile(r"^(\d{1,2})(?:[:.](\d{2}))?\s*(AM|PM)?\s*-\s*(\d{1,2})(?:[:.](\d{2}))?\s*(AM|PM)$")
 
-def to24(h, m, ap):
-    return (int(h) % 12 + (12 if ap == "PM" else 0)) * 60 + int(m or 0)
+def days_of(t):
+    """'M-W' -> [0, 2], 'T-TH' -> [1, 3], 'MON' -> [0]; None if not a day cell."""
+    parts = t.upper().replace(" ", "").split("-")
+    if all(p in DMAP for p in parts) and parts != [""]:
+        return sorted({DMAP[p] for p in parts})
+    if t.upper().replace(" ", "") in ("SUN", "SU"):
+        return []
+    return None
 
 def parse_time(t):
     m = TIME.match(t.upper().strip())
     if not m:
         return None
     h1, m1, a1, h2, m2, a2 = m.groups()
-    e = to24(h2, m2, a2)
-    s = to24(h1, m1, a1 or a2)
-    if not a1 and s >= e:
-        s = to24(h1, m1, "AM" if a2 == "PM" else "PM")
+    h1, h2, m1, m2 = int(h1), int(h2), int(m1 or 0), int(m2 or 0)
+    if a2 == "AM":
+        e = (12 if h2 == 12 else h2) * 60 + m2   # IIUM writes '9 - 12 AM' for 9am-noon
+        s = (12 if h1 == 12 else h1) * 60 + m1
+    else:
+        e = (h2 % 12 + 12) * 60 + m2
+        s = ((h1 % 12) + 12) * 60 + m1 if a1 != "AM" else h1 * 60 + m1
+        if s >= e:
+            s = (12 if h1 == 12 else h1) * 60 + m1
     return (s, e) if s < e else None
 
 def parse(html):
     soup = BeautifulSoup(html, "html.parser")
     for t in soup(["script", "style"]):
         t.decompose()
-    nodes = [" ".join(s.split()) for s in soup.find_all(string=True)]
+    nodes = [" ".join(x.split()) for x in soup.find_all(string=True)]
     nodes = [n for n in nodes if n]
+    isday = lambda n: days_of(n) is not None
     out, cur, i = [], None, 0
     while i < len(nodes):
         n = nodes[i]
         if CODE.match(n):
             buf = [n]
             i += 1
-            while i < len(nodes) and not DAY.match(nodes[i]) and not CODE.match(nodes[i]):
+            while i < len(nodes) and not isday(nodes[i]) and not CODE.match(nodes[i]):
                 buf.append(nodes[i])
                 i += 1
             m = HEAD.match(" ".join(buf))
@@ -47,14 +59,17 @@ def parse(html):
                 out.append(cur)
             else:
                 cur = None
-        elif DAY.match(n) and cur is not None:
+        elif cur is not None and isday(n):
             j = i + 1
-            while j < len(nodes) and not DAY.match(nodes[j]) and not CODE.match(nodes[j]):
+            while j < len(nodes) and not isday(nodes[j]) and not CODE.match(nodes[j]):
                 j += 1
             f = nodes[i + 1:j]
             tt = parse_time(f[0]) if f else None
-            if tt and n in DAYS:
-                cur["slots"].append({"d": DAYS[n], "s": tt[0], "e": tt[1]})
+            if tt:
+                for d in days_of(n):
+                    sl = {"d": d, "s": tt[0], "e": tt[1]}
+                    if sl not in cur["slots"]:
+                        cur["slots"].append(sl)
             if len(f) > 1 and f[1] != "-" and f[1] not in cur["venue"]:
                 cur["venue"] = (cur["venue"] + ", " + f[1]).strip(", ")
             lec = ", ".join(x for x in f[2:] if x != "-")
@@ -73,28 +88,17 @@ def get(fac, pages, extra=None):
     r.raise_for_status()
     return r.text
 
-CANDIDATES = [("page", 1), ("pg", 1), ("pageno", 1), ("pagenum", 1), ("p", 1), ("start", 50), ("offset", 50)]
-
 def faculty(fac, n):
-    base = parse(get(fac, n))
-    rows = list(base)
-    if n > 1 and base:
-        first = (base[0]["code"], base[0]["sec"])
-        for key, step in CANDIDATES:
-            try:
-                test = parse(get(fac, n, {key: 2 * step if step == 1 else step}))
-            except Exception:
-                continue
-            if test and (test[0]["code"], test[0]["sec"]) != first:
-                for k in range(0, n + 1):
-                    try:
-                        rows += parse(get(fac, n, {key: k * step}))
-                    except Exception:
-                        pass
-                print(f"{fac}: paging parameter '{key}' works")
-                break
-        else:
-            print(f"WARNING {fac}: could not find the paging parameter, only page 1 saved")
+    """Page k of a kulliyyah is view=50*k."""
+    rows = []
+    for k in range(1, n + 1):
+        try:
+            page = parse(get(fac, n, {"view": 50 * k}))
+        except Exception as ex:
+            print(f"WARNING {fac} page {k}: {ex}")
+            continue
+        print(f"{fac} page {k}/{n}: {len(page)} sections")
+        rows += page
     for r in rows:
         r["fac"] = fac
     return rows
