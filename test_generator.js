@@ -1,0 +1,16 @@
+const assert = require("node:assert/strict");
+const {generate} = require("./generator");
+const prefs = {start:480, off:[], limit:4, compact:true};
+const section = (...times) => ({slots:times.map(([d,s])=>({d,s,e:s+60}))});
+const a = section([0,480],[2,480]);
+const clash = section([2,510]);
+const adjacent = section([0,540]);
+const later = section([0,660]);
+const groups = [[a],[clash,later,adjacent]];
+const run = extra => generate(groups,{...prefs,...extra}).ranked;
+assert.deepEqual(run({}).map(x=>x.gaps),[0,120]);
+assert.equal(run({off:[2]}).length,0);
+assert.equal(run({start:510}).length,0);
+assert.equal(run({limit:1}).length,0);
+assert.equal(run({startBreak:540,endBreak:600}).length,1);
+assert.equal(generate([[section()]],prefs).ranked.length,0);

@@ -1,4 +1,6 @@
 """Fetches IIUM course schedules and writes schedule.json for the planner."""
+from pathlib import Path
+from collections import Counter
 import re, json, datetime, requests
 from bs4 import BeautifulSoup
 
@@ -105,8 +107,7 @@ def faculty(fac):
         try:
             page = parse(get(fac, 99, {"view": 50 * k}))
         except Exception as ex:
-            print(f"WARNING {fac} page {k}: {ex}")
-            break
+            raise RuntimeError(f"{fac} page {k} failed") from ex
         key = (page[0]["code"], page[0]["sec"]) if page else None
         if not page or key in seen:
             break
@@ -131,9 +132,21 @@ def main():
                 merged[k] = r
         print(fac, "total so far:", len(merged))
     courses = sorted(merged.values(), key=lambda c: (c["code"], c["sec"].zfill(4)))
-    today = (datetime.datetime.utcnow() + datetime.timedelta(hours=8)).strftime("%d %b %Y")
-    with open("schedule.json", "w", encoding="utf-8") as f:
-        json.dump({"updated": today, "courses": courses}, f, ensure_ascii=False, separators=(",", ":"))
+    today = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8)).strftime("%d %b %Y")
+    target = Path("schedule.json")
+    counts = Counter(c["fac"] for c in courses)
+    previous = Counter()
+    if target.exists():
+        old = json.loads(target.read_text(encoding="utf-8"))
+        previous = Counter(c["fac"] for c in old["courses"])
+    # Stop on unusually large drops, including silent pagination failures.
+    if not courses or any(counts[k] < n * 0.85 for k, n in previous.items()):
+        raise RuntimeError(f"Suspicious faculty counts: {counts}. Keeping previous catalogue.")
+    missing = sorted(set(FACS) - counts.keys())
+    temp = target.with_suffix(".tmp")
+    with temp.open("w", encoding="utf-8") as f:
+        json.dump({"missing": missing, "updated": today, "courses": courses}, f, ensure_ascii=False, separators=(",", ":"))
+    temp.replace(target)
     print("saved", len(courses), "sections")
 
 if __name__ == "__main__":
